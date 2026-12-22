@@ -376,7 +376,7 @@ public final class ClientSession {
         if let expected = expectedBrainProof {
             guard let proof = c.owner_proof, BrainLaunch.proofsMatch(proof, expected) else {
                 events.log("brain did not prove it is the one this app started; closing")
-                overlay?.model.showError("Another program answered as the brain")
+                overlay?.model.showError(FF("Another program answered as the brain"))
                 events.disconnected(Self.unverifiedBrain)
                 close()
                 return false
@@ -419,7 +419,7 @@ public final class ClientSession {
                 self?.events.log(e)
                 if e.contains("target app exited") { self?.capturing = false }
                 if e == ScreenCapturer.needsAccessibility {
-                    self?.overlay?.model.showError("Allow Accessibility to share the screen")
+                    self?.overlay?.model.showError(FF("Allow Accessibility to share the screen"))
                     self?.events.error(ErrorEvent(code: "accessibility", message: e))
                 }
             }
@@ -456,7 +456,7 @@ public final class ClientSession {
         // Launching any app can trigger a retry in Private mode.
         guard lastCaptureFailure != message else { return }
         lastCaptureFailure = message
-        overlay?.model.showError(message)
+        overlay?.model.showError(FF(message))
         events.error(ErrorEvent(code: "capture_start", message: message))
     }
 
@@ -572,7 +572,7 @@ public final class ClientSession {
             overlay?.model.transcript(text)
         } else {
             saidOnDeviceNotice = true
-            overlay?.model.say(SpeechFallback.notice)
+            overlay?.model.say(FF(SpeechFallback.notice))
         }
         resumeInput()
         send(EventType.inputTextAppend, InputTextAppend(text: text, spoken: true))
@@ -825,7 +825,7 @@ public final class ClientSession {
         framesHeld = why.map { ($0, since) }
         if let why {
             events.log("frames held for \(Int(clock.now() - since)) s: \(why.rawValue)")
-            overlay?.model.showError(why.overlayText)
+            overlay?.model.showError(FF(why.overlayText))
         } else {
             events.log("frames flow again")
         }
@@ -933,7 +933,7 @@ public final class ClientSession {
                 // Blocked, or allowed and then not sent after all (stale target,
                 // repeat guard): no click comes, so the Drop goes back now.
                 if s.outcome == "block" || s.withdrawn == true { overlay?.model.cancelPreview() }
-                if s.outcome == "block" { overlay?.model.showError(s.reason ?? "Blocked for safety") }  // showError fits it in 40
+                if s.outcome == "block" { overlay?.model.showError(FF(s.reason ?? "Blocked for safety")) }  // showError fits it in 40
             }
         case EventType.confirmRequest:
             guard !takeoverPending else { return }
@@ -954,7 +954,7 @@ public final class ClientSession {
                 live = l.on ? l : nil
                 if !l.on { voice.flush() }
                 overlay?.model.set(state: l.on && config.sendsMicrophone ? .listening : .idle)
-                if let e = l.error { overlay?.model.showError(e) }
+                if let e = l.error { overlay?.model.showError(FF(e)) }
                 events.liveState(l)
             }
         case EventType.liveTranscript:
@@ -1335,7 +1335,17 @@ public final class ClientSession {
         // it then shows the error without the name.
         if let note = out.localNote {
             events.log("cmd \(cmd.cmd_id): \(note)")
-            if let o = overlay { o.model.showError(o.visibleToCapture ? "Blocked by another app" : note) }
+            if let o = overlay {
+                let shown: String
+                if o.visibleToCapture {
+                    shown = FF("Blocked by another app")
+                } else if note.hasPrefix("Blocked by ") {
+                    shown = FF("Blocked by %@", FF(String(note.dropFirst("Blocked by ".count))))
+                } else {
+                    shown = FF(note)
+                }
+                o.model.showError(shown)
+            }
         }
         events.commandDone(cmd, out)
         if !queue.isEmpty {
@@ -1352,7 +1362,7 @@ public final class ClientSession {
         case .killAll:
             halt(nack: .escape)
             stopped = true
-            overlay?.model.set(state: .paused, text: "Stopped")
+            overlay?.model.set(state: .paused, text: FF("Stopped"))
         }
     }
 

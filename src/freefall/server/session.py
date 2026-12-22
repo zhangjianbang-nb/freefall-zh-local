@@ -21,7 +21,7 @@ from ..audio import local_speech
 from ..audio.local_speech import LocalSpeechError, is_local
 from ..audio.early import EarlyTranscriber, early_enabled
 from ..audio.stt import AudioTooLong, MissingSTTKey, SpeechOff, make_stt, voice_stays_local
-from ..audio.utterance import clean_transcript, heard_speech, is_stop
+from ..audio.utterance import clean_transcript, heard_speech, is_stop, simplify_chinese, wants_simplified
 from ..brain import BrainConfig
 from ..brain.loop import REFUSED_STUCK
 from ..brain.prompt import BACKGROUND_HINT
@@ -663,6 +663,8 @@ class Session:
             # Speech-to-text writes noise as tags ("[BLANK_AUDIO]", "(coughing)"):
             # those are not a request, so nothing is planned for them.
             text = clean_transcript(text)
+            if wants_simplified(getattr(self.cfg, "stt_language", "")):
+                text = simplify_chinese(text)
             if not text:
                 await self.emit("error", code="audio", message="No speech heard")
                 return

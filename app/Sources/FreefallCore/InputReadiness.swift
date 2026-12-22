@@ -65,10 +65,8 @@ public enum InputReadiness {
     static let settings = "System Settings > Privacy & Security"
 
     public static func screenRecording() -> Problem {
-        Problem(id: "screen-recording", short: "Allow Screen Recording for Freefall",
-                full: "Freefall cannot see the screen: Screen Recording is off for Freefall. Open \(settings) > "
-                    + "Screen & System Audio Recording, turn on Freefall (not your terminal), then quit and reopen Freefall. "
-                    + "If it is already on, remove Freefall with - and add this copy with +.")
+        Problem(id: "screen-recording", short: FF("Allow Screen Recording for Freefall"),
+                full: FF("Freefall cannot see the screen: Screen Recording is off for Freefall. Open %@ > Screen & System Audio Recording, turn on Freefall (not your terminal), then quit and reopen Freefall. If it is already on, remove Freefall with - and add this copy with +.", FF(settings)))
     }
 
     /// Settings note for a switch that is on in System Settings but does not
@@ -76,21 +74,16 @@ public enum InputReadiness {
     /// (an update or a rebuild changes the signature). Nil when nothing is off.
     public static func staleGrantNote(_ p: Permissions, controlName: String = ControlPermission.name()) -> String? {
         var off: [String] = []
-        if !p.screenRecordingWorks { off.append("Screen Recording") }
-        if !p.accessibility { off.append(controlName) }
+        if !p.screenRecordingWorks { off.append(FF("Screen Recording")) }
+        if !p.accessibility { off.append(FF(controlName)) }
         guard !off.isEmpty else { return nil }
-        return "Already on for Freefall in System Settings? macOS can keep the entry of an older copy after an "
-            + "update or a rebuild. In \(off.joined(separator: " and ")), select Freefall, remove it with -, "
-            + "add this copy with +, then quit and reopen Freefall."
+        return FF("Already on for Freefall in System Settings? macOS can keep the entry of an older copy after an update or a rebuild. In %@, select Freefall, remove it with -, add this copy with +, then quit and reopen Freefall.", off.joined(separator: FF(" and ")))
     }
 
     public static func accessibility(controlName: String = ControlPermission.name()) -> Problem {
         Problem(id: "accessibility",
-                short: controlName == "Accessibility" ? "Allow Accessibility for Freefall" : "Allow Freefall in Protection Override",
-                full: "Freefall cannot read or use other apps: \(controlName) is off for Freefall, so no screen is sent "
-                    + "and nothing is clicked or typed. Open \(settings) > \(controlName), turn on Freefall "
-                    + "(not your terminal). If it is already on, turn it off and on again, or remove Freefall with - "
-                    + "and add this copy with +.")
+                short: controlName == "Accessibility" ? FF("Allow Accessibility for Freefall") : FF("Allow Freefall in Protection Override"),
+                full: FF("Freefall cannot read or use other apps: %@ is off for Freefall, so no screen is sent and nothing is clicked or typed. Open %@ > %@, turn on Freefall (not your terminal). If it is already on, turn it off and on again, or remove Freefall with - and add this copy with +.", FF(controlName), FF(settings), FF(controlName)))
     }
 
     public static func microphone(_ state: Microphone) -> Problem? {
@@ -98,13 +91,11 @@ public enum InputReadiness {
         case .allowed, .notAsked:
             return nil  // not asked yet: starting the mic asks macOS
         case .denied:
-            return Problem(id: "microphone", short: "Allow the microphone for Freefall",
-                           full: "Freefall cannot hear you: the microphone is off for Freefall. Open \(settings) > "
-                               + "Microphone and turn on Freefall, or type your request instead.")
+            return Problem(id: "microphone", short: FF("Allow the microphone for Freefall"),
+                           full: FF("Freefall cannot hear you: the microphone is off for Freefall. Open %@ > Microphone and turn on Freefall, or type your request instead.", FF(settings)))
         case .restricted:
-            return Problem(id: "microphone", short: "The microphone is blocked here",
-                           full: "Freefall cannot hear you: the microphone is restricted on this Mac (by a profile "
-                               + "or Screen Time). Type your request instead.")
+            return Problem(id: "microphone", short: FF("The microphone is blocked here"),
+                           full: FF("Freefall cannot hear you: the microphone is restricted on this Mac (by a profile or Screen Time). Type your request instead."))
         }
     }
 

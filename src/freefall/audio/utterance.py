@@ -43,6 +43,37 @@ def clean_transcript(text: str) -> str:
     return " ".join(words.split())
 
 
+def simplify_chinese(text: str) -> str:
+    """Simplified Chinese for a Chinese speech transcript, when the macOS
+    Foundation transform is available. Whisper sometimes writes Mandarin in
+    Traditional characters even with a language hint; the app, instant
+    commands and task history are Simplified. Non-Chinese and Latin text is
+    returned unchanged, and on platforms without PyObjC this is a no-op."""
+    if not text or not any("\u3400" <= ch <= "\u9fff" for ch in text):
+        return text
+    try:
+        from Foundation import NSString
+    except Exception:
+        return text
+    try:
+        out = NSString.stringWithString_(text).stringByApplyingTransform_reverse_(
+            "Traditional-Simplified", False
+        )
+    except Exception:
+        return text
+    return str(out) if out is not None else text
+
+
+def wants_simplified(language: str | None) -> bool:
+    """True for a Simplified-Chinese language setting; Traditional tags left alone."""
+    raw = (language or "").strip().lower().replace("_", "-")
+    if not raw:
+        return False
+    if raw.startswith(("zh-hant", "zh-tw", "zh-hk", "zh-mo")):
+        return False
+    return raw == "zh" or raw.startswith(("zh-cn", "zh-hans", "zh-sg"))
+
+
 def _norm(text: str) -> str:
     """Lower case, no punctuation except ' and -, no combining marks (Arabic
     short vowels, decomposed accents), single spaces."""

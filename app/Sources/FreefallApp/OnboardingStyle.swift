@@ -1,5 +1,6 @@
 import AppKit
 import FreefallClient
+import FreefallCore
 import SwiftUI
 
 /// Onboarding look: big type, few colours, every text pair at least WCAG AA
@@ -103,15 +104,17 @@ extension View {
     /// A control: label and hint for VoiceOver (and the onboarding accessibility test).
     @MainActor
     func obControl(_ label: String, hint: String, value: String? = nil) -> some View {
-        if OBAccessibilityLog.recording { OBAccessibilityLog.entries.append(.init(label: label, hint: hint, control: true)) }
-        return accessibilityLabel(label).accessibilityHint(hint).accessibilityValue(value ?? "")
+        let locLabel = FF(label), locHint = FF(hint), locValue = value.map { FF($0) }
+        if OBAccessibilityLog.recording { OBAccessibilityLog.entries.append(.init(label: locLabel, hint: locHint, control: true)) }
+        return accessibilityLabel(locLabel).accessibilityHint(locHint).accessibilityValue(locValue ?? "")
     }
 
     /// Something VoiceOver reads that is not a control (a heading, a status).
     @MainActor
     func obLabel(_ label: String) -> some View {
-        if OBAccessibilityLog.recording { OBAccessibilityLog.entries.append(.init(label: label, hint: nil, control: false)) }
-        return accessibilityLabel(label)
+        let locLabel = FF(label)
+        if OBAccessibilityLog.recording { OBAccessibilityLog.entries.append(.init(label: locLabel, hint: nil, control: false)) }
+        return accessibilityLabel(locLabel)
     }
 }
 
@@ -180,7 +183,7 @@ struct OBChoiceCard: View {
                         .frame(width: 30, height: 30)
                         .background(RoundedRectangle(cornerRadius: 8).fill(selected ? OB.action : OB.surface))
                         .accessibilityHidden(true)
-                    Text(title).font(.system(.title3, weight: .semibold)).foregroundStyle(OB.ink)
+                    Text(FF(title)).font(.system(.title3, weight: .semibold)).foregroundStyle(OB.ink)
                     Spacer(minLength: 4)
                     if selected {
                         Label("Selected", systemImage: "checkmark.circle.fill")
@@ -188,9 +191,9 @@ struct OBChoiceCard: View {
                             .labelStyle(.titleAndIcon)
                     }
                 }
-                Text(line).font(.callout).foregroundStyle(OB.ink2).fixedSize(horizontal: false, vertical: true)
+                Text(FF(line)).font(.callout).foregroundStyle(OB.ink2).fixedSize(horizontal: false, vertical: true)
                 if let footnote {
-                    Text(footnote).font(.system(.callout, weight: .semibold)).foregroundStyle(OB.ink)
+                    Text(FF(footnote)).font(.system(.callout, weight: .semibold)).foregroundStyle(OB.ink)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -203,8 +206,9 @@ struct OBChoiceCard: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .obControl(title, hint: [line, footnote].compactMap { $0 }.joined(separator: ". "),
-                   value: selected ? "Selected" : "Not selected")
+        .obControl(FF(title),
+                   hint: [line, footnote].compactMap { $0 }.map { FF($0) }.joined(separator: FF(". ")),
+                   value: selected ? FF("Selected") : FF("Not selected"))
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
     }
 }
@@ -224,7 +228,7 @@ struct OBSegments<V: Hashable>: View {
                 Button { selection = o.value } label: {
                     HStack(spacing: 5) {
                         if on { Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).accessibilityHidden(true) }
-                        Text(o.title).font(.system(.callout, weight: on ? .semibold : .regular))
+                        Text(FF(o.title)).font(.system(.callout, weight: on ? .semibold : .regular))
                     }
                     .foregroundStyle(on ? OB.actionText : OB.ink)
                     .padding(.horizontal, 12).frame(minHeight: 30)
@@ -233,8 +237,9 @@ struct OBSegments<V: Hashable>: View {
                     .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
-                .obControl("\(label): \(o.title)", hint: "Choose \(o.title) for \(label.lowercased())",
-                           value: on ? "Selected" : "Not selected")
+                .obControl(FF("%@: %@", FF(label), FF(o.title)),
+                           hint: FF("Choose %@ for %@", FF(o.title), FF(label)),
+                           value: on ? FF("Selected") : FF("Not selected"))
                 .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
             }
         }
@@ -254,13 +259,13 @@ struct OBSwitch: View {
         Button { isOn.toggle() } label: {
             HStack(alignment: .center, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.system(.body, weight: .semibold)).foregroundStyle(OB.ink)
+                    Text(FF(title)).font(.system(.body, weight: .semibold)).foregroundStyle(OB.ink)
                     if let detail {
-                        Text(detail).font(.callout).foregroundStyle(OB.ink2).fixedSize(horizontal: false, vertical: true)
+                        Text(FF(detail)).font(.callout).foregroundStyle(OB.ink2).fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 Spacer(minLength: 8)
-                Text(isOn ? "On" : "Off").font(.system(.callout, weight: .semibold)).foregroundStyle(OB.ink2)
+                Text(isOn ? FF("On") : FF("Off")).font(.system(.callout, weight: .semibold)).foregroundStyle(OB.ink2)
                 ZStack(alignment: isOn ? .trailing : .leading) {
                     Capsule().fill(isOn ? OB.action : OB.line).frame(width: 38, height: 22)
                     Circle().fill(.white).frame(width: 18, height: 18).padding(2)
@@ -271,7 +276,7 @@ struct OBSwitch: View {
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
-        .obControl(title, hint: hint, value: isOn ? "On" : "Off")
+        .obControl(title, hint: hint, value: isOn ? FF("On") : FF("Off"))
         .accessibilityAddTraits(.isButton)
     }
 }
@@ -284,7 +289,7 @@ struct OBStatusTag: View {
     var body: some View {
         HStack(spacing: 5) {
             Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.system(size: 13, weight: .semibold))
-            Text(on ? onText : offText).font(.system(.callout, weight: .semibold))
+            Text(on ? FF(onText) : FF(offText)).font(.system(.callout, weight: .semibold))
         }
         .foregroundStyle(on ? OB.ok : OB.ink2)
         .padding(.horizontal, 10).frame(minHeight: 26)
@@ -297,7 +302,7 @@ struct OBKeycap: View {
     let text: String
     var small = false
     var body: some View {
-        Text(text).font(.system(small ? .callout : .title3, design: .rounded, weight: .semibold)).foregroundStyle(OB.ink)
+        Text(FF(text)).font(.system(small ? .callout : .title3, design: .rounded, weight: .semibold)).foregroundStyle(OB.ink)
             .padding(.horizontal, small ? 7 : 12).frame(minWidth: small ? 32 : 44, minHeight: small ? 26 : 40)
             .background(RoundedRectangle(cornerRadius: 9).fill(OB.surface))
             .overlay(RoundedRectangle(cornerRadius: 9).stroke(OB.line, lineWidth: 1))

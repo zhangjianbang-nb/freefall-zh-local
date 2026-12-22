@@ -362,7 +362,15 @@ class Model:
         if len(wave) < RATE // 10:
             return ""
         # The loaded model is shared. Override its default only for this utterance.
-        options = {"language": language_hint} if language_hint in MODELS[self.spec].languages else self.options
+        # Whisper models in the catalog advertise no fixed language list (they
+        # accept Whisper's own language tokens), so an explicit Chinese hint
+        # from stt_language must still be passed through. Other Whisper hints
+        # keep the upstream auto-detect default.
+        spec = MODELS[self.spec]
+        if language_hint and (language_hint in spec.languages or (spec.kind == "whisper" and language_hint.startswith("zh"))):
+            options = {"language": language_hint}
+        else:
+            options = self.options
         return str(self.asr.recognize(wave, sample_rate=RATE, **options)).strip()
 
 

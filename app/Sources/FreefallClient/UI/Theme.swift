@@ -1,4 +1,5 @@
 import AppKit
+import FreefallCore
 import SwiftUI
 
 /// Freefall design tokens. Every colour, font,
@@ -134,13 +135,13 @@ public enum BuddyState: String, CaseIterable, Sendable {
     public var word: String {
         switch self {
         case .idle: return ""
-        case .listening: return "Listening"
-        case .thinking: return "Thinking"
-        case .working: return "Working"
-        case .waiting: return "Waiting for you"
-        case .paused: return "Paused"
-        case .error: return "Error"
-        case .done: return "Done"
+        case .listening: return FF("Listening")
+        case .thinking: return FF("Thinking")
+        case .working: return FF("Working")
+        case .waiting: return FF("Waiting for you")
+        case .paused: return FF("Paused")
+        case .error: return FF("Error")
+        case .done: return FF("Done")
         }
     }
 

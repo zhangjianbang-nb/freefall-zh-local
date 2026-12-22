@@ -81,6 +81,12 @@ LANGUAGE_PROMPT = """
 Language: the user speaks {name}. Read the task and what they say in {name}. Command words stay in English exactly as listed above; text you type follows the task as the user said it, and say, done and label text is in {name}.
 """
 
+# Added for Simplified Chinese: command grammar stays in English (the parser is
+# English), while everything the user reads or receives is Chinese.
+LANGUAGE_PROMPT_ZH = """
+Language: the user speaks Simplified Chinese (中文). Read the task and what they say in Chinese. Command words stay in English exactly as listed above so the brain can parse them; keys, file paths and quoted screen labels stay as they are. Write all user-facing text in Simplified Chinese: say "...", done "...", answer "...", labels and short notices. When the task says to type text, type it as the user said it.
+"""
+
 
 # Small models asked to draw a picture often answer "I can't draw". They can:
 # mouse drags draw in any canvas, paint app, whiteboard or diagram. A
@@ -240,6 +246,8 @@ def _language_hint(language: str) -> str:
         return ""
     from ..audio.stt import language_name
 
+    if language.lower().startswith("zh"):
+        return LANGUAGE_PROMPT_ZH.format(name=language_name(language))
     return LANGUAGE_PROMPT.format(name=language_name(language))
 
 

@@ -1,4 +1,5 @@
 import AppKit
+import FreefallCore
 import SwiftUI
 
 /// A self-contained backdrop for overlay demos and screenshots: an Altitude
@@ -22,7 +23,7 @@ public struct DemoStageView: View {
                 HStack(spacing: 8) {
                     HStack(spacing: 6) {
                         Image(systemName: "magnifyingglass").font(.system(size: 11)).foregroundStyle(.gray)
-                        Text(card.query.isEmpty ? "Search" : card.query)
+                        Text(card.query.isEmpty ? FF("Search") : card.query)
                             .font(Theme.Typography.body)
                             .foregroundStyle(card.query.isEmpty ? Color.gray : Color(nsColor: NSColor(hex: 0x15171C)))
                         Spacer()
@@ -61,13 +62,13 @@ public final class DemoCard: ObservableObject {
 public struct BuddySheetView: View {
     public init() {}
     let states: [(BuddyState, String, String)] = [
-        (.idle, "Idle", "Follows your cursor"),
-        (.listening, "Listening", "Rings follow your voice"),
-        (.thinking, "Thinking", "A light shimmer"),
-        (.working, "Working", "Flies, leaves a trail"),
-        (.paused, "Paused", "Amber and still"),
-        (.error, "Can't find Search", "One shake, plain words"),
-        (.done, "Done", "Landed, verified"),
+        (.idle, FF("Idle"), FF("Follows your cursor")),
+        (.listening, FF("Listening"), FF("Rings follow your voice")),
+        (.thinking, FF("Thinking"), FF("A light shimmer")),
+        (.working, FF("Working"), FF("Flies, leaves a trail")),
+        (.paused, FF("Paused"), FF("Amber and still")),
+        (.error, FF("Can't find Search"), FF("One shake, plain words")),
+        (.done, FF("Done"), FF("Landed, verified")),
     ]
 
     public var body: some View {
@@ -91,7 +92,7 @@ public struct BuddySheetView: View {
                         }
                         .frame(height: 120)
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(s.0 == .error ? "Error" : s.1).font(Theme.Typography.headline).foregroundStyle(Theme.Palette.ink)
+                            Text(s.0 == .error ? FF("Error") : s.1).font(Theme.Typography.headline).foregroundStyle(Theme.Palette.ink)
                             Text(s.2).font(Theme.Typography.callout).foregroundStyle(Theme.Palette.ink2)
                         }
                         .frame(maxWidth: .infinity, minHeight: 40, maxHeight: 40, alignment: .topLeading)

@@ -18,6 +18,21 @@
                                   (a little more: half of it)
     another page | one more page -> the same scroll again within 15 s, else one page down
 
+Chinese (Simplified and Traditional, optional spaces, matching only; typed text
+keeps exactly what was said):
+
+    向下滚动 [3下|半页|2页|一点|很多] | 向上滚动  -> scroll X Y 0 DY (or pages)
+    下一页 | 上一页 | 翻一页 | 再翻一页          -> one page down/up (repeat within 15 s)
+    再滚 | 继续滚 | 再来一次 | 再多滚一点         -> the same scroll (a little more: half)
+    下一个标签页 | 上一个标签页                  -> control+tab | control+shift+tab
+    放大页面 | 缩小页面                         -> cmd+= | cmd=- (ctrl off macOS)
+    查找 | 返回 | 前进 | 刷新 | 新建标签页 | 撤销 (browser-only, same as English)
+    按 <key> | 按 command+t                     -> press <chord>
+    点击这里 | 双击 | 右键                      -> at the pointer
+    输入 <text>                                 -> types the text as said (Traditional kept)
+    打开 <app or folder> | 打开 example.com      -> open "<name>" / "https://..."
+    (Traditional forms match too: 開啟、滾動、點擊、輸入、標籤頁、刷新...)
+
 A match becomes ordinary command lines. The session runs them through the
 safety gate and its mode (dry-run, background, drive) exactly like lines a
 model wrote. Anything else, including a phrase that only looks like one of
@@ -161,6 +176,450 @@ _REPEAT = re.compile(
 )
 
 
+
+# ------------------------------------------------------------------ Chinese
+# Whisper often returns Traditional Chinese. Fold it to Simplified for
+# matching only; str.translate is one character for one character, so slices
+# of the original text stay aligned and typed text is always taken from the
+# original string, never from the folded copy.
+_TRAD_TO_SIMP = str.maketrans({
+    "請": "请", "幫": "帮", "煩": "烦", "謝": "谢", "給": "给", "們": "们",
+    "還": "还", "這": "这", "麼": "么", "樣": "样", "裡": "里", "裏": "里",
+    "與": "与", "並": "并", "個": "个", "兩": "两", "幾": "几", "問": "问",
+    "題": "题", "嗎": "吗", "說": "说", "為": "为", "話": "话", "時": "时",
+    "讓": "让", "從": "从", "將": "将", "對": "对", "於": "于", "號": "号",
+    "碼": "码", "處": "处", "軟": "软", "體": "体", "隨": "随", "該": "该",
+    "開": "开", "啓": "启", "啟": "启", "應": "应", "動": "动", "滾": "滚",
+    "轉": "转", "換": "换", "關": "关", "閉": "闭", "擴": "扩", "縮": "缩",
+    "點": "点", "擊": "击", "單": "单", "雙": "双", "鍵": "键", "標": "标",
+    "籤": "签", "簽": "签", "鈕": "钮", "欄": "栏", "頁": "页", "螢": "萤",
+    "畫": "画", "兒": "儿", "檔": "档", "圖": "图", "資": "资", "夾": "夹",
+    "錄": "录", "載": "载", "選": "选", "項": "项", "車": "车", "製": "制",
+    "刪": "删", "離": "离", "複": "复", "繼": "继", "續": "续", "網": "网",
+    "覽": "览", "瀏": "浏", "尋": "寻", "進": "进", "後": "后", "銷": "销",
+    "樂": "乐", "視": "视", "頻": "频", "遊": "游", "戲": "戏", "終": "终",
+    "機": "机", "簡": "简", "戶": "户", "連": "连", "結": "结", "捲": "卷",
+    "當": "当", "內": "内", "輸": "输", "盤": "盘", "監": "监", "預": "预",
+    "編": "编", "輯": "辑", "計": "计", "訊": "讯", "聞": "闻", "準": "准",
+    "備": "备", "歷": "历", "曆": "历", "書": "书", "記": "记", "郵": "邮",
+    "唄": "呗", "係": "系", "誌": "志", "劃": "划", "鐵": "铁", "萬": "万",
+    "億": "亿", "唸": "念", "傳": "传", "說": "说", "檔": "档",
+    # App, folder and settings names (系統設定, 訪達, 天氣, 音樂 ...).
+    "訪": "访", "達": "达", "設": "设", "統": "统", "鐘": "钟", "氣": "气",
+    "電": "电", "徑": "径", "語": "语", "腳": "脚", "號": "号", "組": "组",
+    "細": "细", "節": "节", "桌": "桌", "面": "面", "項": "项", "稱": "称",
+})
+
+_HAN = re.compile(r"[\u3400-\u9fff]")
+# Optional opening politeness: please / hey Freefall / can you (and the “帮我” of “请帮我”).
+_CN_POLITE = re.compile(r"^\s*(?:(?:请帮我|请帮忙|请你|麻烦你|麻烦|你好|嘿|喂|请|帮我)[，,\s]*)*")
+# Optional trailing politeness, stripped before matching.
+_CN_PLEASE_SUFFIX = re.compile(r"(?:谢谢|谢谢你|多谢|好不好|好吗|可以吗|行吗)[。.!！?？\s]*$")
+# A phrase with any of these is a task for the model, not an instant command.
+_ZH_TASKY = re.compile(
+    r"然后|并且|接着|而且|以及|同时|之后|以后|搜索|搜寻|搜索框|输入框|按钮|页面|网页|窗口|菜单|选项|文件夹|"
+    r"打开|开启|启动|关闭|点击|单击|双击|滚动|按键"
+)
+# Extra words that make “打开 X” a task (“打开设置并开启深色模式”, “打开文件夹里的文件”).
+_ZH_OPEN_TASKY = re.compile(_ZH_TASKY.pattern + r"|并|把|被|到|在|里|目录|标签页|新标签|输入|吗|呢")
+# Task punctuation inside unquoted `type` text (quoted text may contain any of it).
+_ZH_TYPE_TASKY = re.compile(r"[，,。;；:：!！?？、]")
+_ZH_OPEN_NAME = re.compile(r"^[\w .'&+~/\-·\u3400-\u9fff]+$")
+# Spoken Chinese folder names -> the English names OpenTarget resolves (spoken
+# English names still work too: “打开 Downloads”).
+_ZH_FOLDER_ALIASES = {
+    "桌面": "Desktop", "桌面文件夹": "Desktop",
+    "下载": "Downloads", "下载文件夹": "Downloads", "下载目录": "Downloads",
+    "文稿": "Documents", "文稿文件夹": "Documents", "我的文档": "Documents", "文档": "Documents",
+    "图片": "Pictures", "图片文件夹": "Pictures",
+    "音乐": "Music", "音乐文件夹": "Music",
+    "影片": "Movies", "电影": "Movies", "影片文件夹": "Movies",
+    "应用程序": "Applications", "应用程序文件夹": "Applications", "应用文件夹": "Applications",
+    "公共": "Public", "公共文件夹": "Public",
+    "个人主目录": "home", "主目录": "home", "个人文件夹": "home", "主文件夹": "home",
+}
+# Spoken Chinese app names -> the bundle names OpenTarget and ApplicationNames
+# resolve on macOS. Unknown names are kept as said (localized bundle names still
+# resolve through ApplicationNames.installed / the running-app lookup).
+_ZH_APP_ALIASES = {
+    "访达": "Finder",
+    "系统设置": "System Settings", "系统偏好设置": "System Settings", "设置": "System Settings",
+    "偏好设置": "System Settings", "显示与亮度": "System Settings", "显示器设置": "System Settings",
+    "照片": "Photos", "备忘录": "Notes", "提醒事项": "Reminders", "日历": "Calendar",
+    "邮件": "Mail", "信息": "Messages", "地图": "Maps", "计算器": "Calculator",
+    "终端": "Terminal", "预览": "Preview", "文本编辑": "TextEdit", "活动监视器": "Activity Monitor",
+    "磁盘工具": "Disk Utility", "系统信息": "System Information", "字体册": "Font Book",
+    "控制台": "Console", "时钟": "Clock", "天气": "Weather", "股市": "Stocks",
+    "图书": "Books", "播客": "Podcasts", "电视": "TV", "视频": "TV", "通讯录": "Contacts",
+    "家庭": "Home", "快捷指令": "Shortcuts", "语音备忘录": "Voice Memos", "脚本编辑器": "Script Editor",
+    "系统资讯": "System Information", "系统设置应用": "System Settings", "设置应用": "System Settings",
+    "Safari浏览器": "Safari", "谷歌浏览器": "Google Chrome", "Chrome": "Google Chrome",
+    "火狐": "Firefox", "火狐浏览器": "Firefox",
+}
+# Names that only make sense inside a longer request: never `open "<name>"`.
+_ZH_OPEN_RESERVED = frozenset({
+    "标签页", "新标签页", "新分页", "新标签", "窗口", "网页", "页面", "链接", "网址", "网站",
+    "文件", "文件夹", "目录", "应用", "程序", "选项", "菜单", "按钮", "输入框", "搜索框",
+    "它", "这个", "那个", "这里", "那里", "这儿", "那儿", "上面", "下面", "标签", "分页",
+    "页签", "浏览器", "新窗口", "新页面",
+})
+
+_ZH_SHORTCUT = {
+    phrase: name
+    for name, phrases in {
+        "find": ("查找", "查找页面", "页内查找", "页面内查找", "当前页面查找", "查找当前页面",
+                 "网页内查找", "查找栏", "查找框", "打开查找栏", "打开查找框", "打开查找"),
+        "back": ("返回", "后退", "回退", "回到上一页", "返回上一页", "后退一页", "后退一步"),
+        "forward": ("前进", "前往下一页", "前进一页", "到下一页", "回到下一页"),
+        "reload": ("刷新", "刷新页面", "重新加载", "重新载入", "重新整理", "重载"),
+        "new_tab": ("新建标签页", "打开新标签页", "新开标签页", "新标签页", "新建标签", "新标签"),
+        "undo": ("撤销", "撤消", "取消上一步", "撤销上一步"),
+    }.items()
+    for phrase in phrases
+}
+
+_ZH_KEY_NAMES = {
+    "回车": "return", "换行": "return", "空格": "space", "空格键": "space",
+    "制表符": "tab", "制表": "tab",
+    "删除": "delete", "退格": "delete", "退格键": "delete", "删除键": "delete",
+    "前向删除": "forwarddelete", "向前删除": "forwarddelete",
+    "退出": "escape", "转义": "escape", "退出键": "escape",
+    "上箭头": "up", "下箭头": "down", "左箭头": "left", "右箭头": "right",
+    "上方向": "up", "下方向": "down", "左方向": "left", "右方向": "right",
+    "方向键上": "up", "方向键下": "down", "方向键左": "left", "方向键右": "right",
+    "上方向键": "up", "下方向键": "down", "左方向键": "left", "右方向键": "right",
+    "上键": "up", "下键": "down", "左键": "left", "右键": "right",
+    "向上翻页": "pageup", "向下翻页": "pagedown", "上翻页": "pageup", "下翻页": "pagedown",
+    "上一页键": "pageup", "下一页键": "pagedown",
+    "主页": "home", "行首": "home", "行尾": "end", "结束": "end",
+    "命令": "cmd", "选项键": "option", "控制": "control", "控制键": "control",
+    "上档": "shift", "换档": "shift", "换挡": "shift", "加号": "+",
+}
+_ZH_KEY_RE = re.compile("|".join(re.escape(k) for k in sorted(_ZH_KEY_NAMES, key=len, reverse=True)))
+_ZH_KEY_SUFFIX = re.compile(r"键$")
+
+_ZH_REPEAT_SAME = frozenset({
+    "再滚", "再滚动", "再滚一次", "再滚动一次", "再滚一下", "再滚动一下", "再滚动一遍", "再滚一遍",
+    "继续滚", "继续滚动", "继续往下滚", "继续往下滚动", "继续向上滚动", "继续向上滚",
+    "再来一次", "重复一次", "重复", "重复刚才的滚动",
+})
+_ZH_REPEAT_SMALL = frozenset({
+    "再滚一点", "再滚动一点", "再滚动一点", "再滚一点吧", "再多滚一点", "再多滚动一点", "多滚一点",
+    "再多滚一点", "再滚动一些", "再多滚动一些", "再滚一点点", "再滚动一点点",
+})
+_ZH_REPEAT_MORE = frozenset({"再来一点", "再多一点", "再滚一些", "再多滚一些"})
+_ZH_ANOTHER_PAGE = frozenset({"再翻一页", "再翻一屏", "再翻一屏幕", "再翻页", "再来一页", "再来一屏",
+                              "再翻一页吧", "另一页", "再向下翻一页", "再向上翻一页"})
+
+_ZH_DIGITS = {"零": 0, "一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5,
+              "六": 6, "七": 7, "八": 8, "九": 9}
+
+
+def _fold_cn(text: str) -> str:
+    """Traditional -> Simplified for matching only (typed text keeps the original)."""
+    return text.translate(_TRAD_TO_SIMP)
+
+
+def _zh_number(s: str) -> int | None:
+    if s.isdigit():
+        return int(s)
+    if s == "十":
+        return 10
+    if "十" in s:
+        tens, _, ones = s.partition("十")
+        t = 1 if not tens else _ZH_DIGITS.get(tens)
+        o = 0 if not ones else _ZH_DIGITS.get(ones)
+        if t is None or o is None:
+            return None
+        return t * 10 + o
+    if len(s) == 1:
+        return _ZH_DIGITS.get(s)
+    return None
+
+
+def _zh_unquote(s: str) -> str | None:
+    s = s.strip()
+    pairs = {"“": "”", "「": "」", "『": "』", "‘": "’"}
+    if len(s) >= 2 and s[0] in pairs and s[-1] == pairs[s[0]]:
+        return s[1:-1]
+    if len(s) >= 2 and s[0] == s[-1] and s[0] in "\"'":
+        return s[1:-1]
+    return None
+
+
+def _zh_pages_or_notches(suffix: str, sign: int) -> Intent | None:
+    """Scroll suffix after “向下滚动”: “” (default), “一下”, “3下”, “半页”, “2页”, “很多”. None: not a scroll."""
+    if suffix in ("", "起来", "下去", "上来"):
+        return Intent("scroll", dy=sign * DEFAULT_NOTCHES * NOTCH_PX)
+    if suffix in ("一下", "下", "点", "一点", "一点儿", "一点点", "一下下", "些", "一小点"):
+        return Intent("scroll", dy=sign * NOTCH_PX)
+    if suffix in ("一些", "差不多"):
+        return Intent("scroll", dy=sign * DEFAULT_NOTCHES * NOTCH_PX)
+    if suffix in ("多", "多一点", "多一下", "很多", "很多下", "很多点", "一大段", "一大截", "一大屏"):
+        return Intent("scroll", dy=sign * 8 * NOTCH_PX)
+    # Pages: “页”, “半页”, “一页”, “2页”, “一页半”, “一整页”, “屏幕”, “半屏”.
+    m = re.fullmatch(r"(半|[0-9]{1,2}|[一二两三四五六七八九十]{1,2}|整|一整)(?:个)?(?:页|屏|屏幕|画面)(半)?", suffix)
+    if m and not (m.group(1) == "半" and m.group(2)):
+        n = 0.5 if m.group(1) == "半" else _zh_number("一" if m.group(1) in ("整", "一整") else m.group(1))
+        if n is None:
+            return None
+        pages = n + (0.5 if m.group(2) else 0.0)
+        if not (0.5 <= pages <= MAX_PAGES):
+            return None
+        return Intent("scroll", pages=sign * pages)
+    # Notches: “3下”, “两格”, “十行”, “5次”, and a bare “5”.
+    m = re.fullmatch(r"([0-9]{1,2}|[一二两三四五六七八九十]{1,2}|整)(?:个)?(?:格|次|下|行|步)", suffix)
+    if not m and re.fullmatch(r"[0-9]{1,2}", suffix):
+        m = re.fullmatch(r"([0-9]{1,2})", suffix)
+    if m:
+        n = _zh_number("一" if m.group(1) == "整" else m.group(1))
+        if n is None or not 1 <= n <= MAX_NOTCHES:
+            return None
+        return Intent("scroll", dy=sign * n * NOTCH_PX)
+    return None
+
+
+def _zh_page_turn(suffix: str, sign: int) -> Intent | None:
+    """Scroll suffix after “翻”: “”, “页”, “一页”, “下一页”, “上一页”, “半页”, “2页”."""
+    if suffix in ("", "页", "屏", "屏幕", "画面", "一页", "一屏", "一屏幕", "一画面"):
+        return Intent("scroll", pages=float(sign))
+    if suffix in ("下一页", "下一屏", "下一屏幕", "下一画面"):
+        return Intent("scroll", pages=1.0)
+    if suffix in ("上一页", "上一屏", "上一屏幕", "上一画面"):
+        return Intent("scroll", pages=-1.0)
+    if suffix in ("半页", "半屏", "半屏幕", "半画面"):
+        return Intent("scroll", pages=0.5 * sign)
+    m = re.fullmatch(r"(半|[0-9]{1,2}|[一二两三四五六七八九十]{1,2}|整|一整)(?:个)?(?:页|屏|屏幕|画面)(半)?", suffix)
+    if m and not (m.group(1) == "半" and m.group(2)):
+        n = 0.5 if m.group(1) == "半" else _zh_number("一" if m.group(1) in ("整", "一整") else m.group(1))
+        if n is None:
+            return None
+        pages = n + (0.5 if m.group(2) else 0.0)
+        if not (0.5 <= pages <= MAX_PAGES):
+            return None
+        return Intent("scroll", pages=sign * pages)
+    return None
+
+
+def _last_scroll_intent(
+    last_scroll: tuple[float, int, int] | None, now: float | None, scale: float, fallback: str | None = None
+) -> Intent | None:
+    if last_scroll is not None and now is not None:
+        t, dx, dy = last_scroll
+        if 0 <= now - t <= REPEAT_WINDOW_S and (dx or dy):
+            return Intent("repeat", dx=dx, dy=dy, scale=scale)
+    if fallback is not None:
+        return Intent("scroll", pages=1.0)
+    return None
+
+
+def _match_chinese(
+    text: str,
+    *,
+    last_scroll: tuple[float, int, int] | None = None,
+    now: float | None = None,
+    platform: str | None = None,
+    app: str | None = None,
+) -> Intent | None:
+    """Chinese instant commands (Simplified and Traditional); None: not one, send to the model."""
+    raw = text.strip()
+    folded = _fold_cn(raw)
+    polite = _CN_POLITE.match(folded)
+    start = polite.end() if polite else 0
+    wo = raw[start:].strip()
+    wf = folded[start:].strip()
+    if not wf or len(wo) != len(wf):
+        return None
+
+    # type: exact characters the user said (Traditional stays Traditional; never
+    # the folded copy); quoted text may contain punctuation and task words.
+    m = re.match(r"^输入\s*[:：]?\s*(.*)$", wf, re.S)
+    if m:
+        body_orig = wo[m.start(1):].strip()
+        cand = body_orig
+        if not cand.endswith(tuple("”」』\"'’")):
+            cand = cand.rstrip("。.!！ ").strip()
+        q = _zh_unquote(cand)
+        if q is not None:
+            body = q
+            quoted = True
+        else:
+            body = cand
+            quoted = False
+        if not body or len(body) > MAX_TYPE_CHARS or "\n" in body or not body.isprintable():
+            return None
+        if not quoted and (_ZH_TASKY.search(_fold_cn(body)) or _ZH_TYPE_TASKY.search(body)):
+            return None
+        return Intent("type", text=body)
+
+    wf_cmd = _CN_PLEASE_SUFFIX.sub("", wf).strip().rstrip("。！？，、；：")
+    c = re.sub(r"\s+", "", wf_cmd).rstrip("。.!！?？,，、;；:：")
+    c = re.sub(r"(?:吧|啊|呀|哦|嘛)+$", "", c)
+    if not c:
+        return None
+
+    # Shortcuts first: “打开新标签页” is cmd+t in a browser, never open(filename).
+    if c in _ZH_SHORTCUT:
+        name = _ZH_SHORTCUT[c]
+        if name in BROWSER_ONLY and not is_browser(app):
+            return None
+        return Intent("press", keys=_shortcut_keys(name, platform))
+
+    m = re.fullmatch(r"(?:切换到|切到|跳到|转到|换到|去)?(上|下)一?个?(?:标签页|标签|分页|页签)", c)
+    if m:
+        keys = ("control", "tab") if m.group(1) == "下" else ("control", "shift", "tab")
+        return Intent("press", keys=keys)
+
+    m = re.fullmatch(r"(?:页面|网页|视图|画面|界面)?(放大|缩小)(?:页面|网页|视图|画面|界面)?(?:一点|一下|一点儿)?", c)
+    if m:
+        shortcut = "cmd" if resolve_platform(platform) == "macos" else "control"
+        return Intent("press", keys=(shortcut, "=") if m.group(1) == "放大" else (shortcut, "-"))
+
+    # Click at the pointer (strict: “点击搜索按钮” goes to the model).
+    if re.fullmatch(r"(?:点击|单击|点一下)(?:这里|那里|这儿|那儿|它|这个|那个)?", c):
+        return Intent("click")
+    if re.fullmatch(r"双击(?:这里|那里|这儿|那儿|它|这个|那个)?", c):
+        return Intent("click", count=2)
+    if re.fullmatch(
+        r"(?:(?:按|点击|单击|点一下)(?:鼠标)?)?(?:右键|右击)(?:点击|单击|点一下|一下)?(?:这里|那里|这儿|那儿|它|这个|那个)?",
+        c,
+    ):
+        return Intent("click", button="right")
+
+    # Press a key chord: “按回车”, “按下 command+k”, “按 control shift t”.
+    m = re.match(r"^按(?:下)?\s*(.+)$", wf_cmd)
+    if m:
+        chord = m.group(1).strip().rstrip("。.!！")
+        chord = _ZH_KEY_SUFFIX.sub("", chord) if chord.endswith("键") and chord not in _ZH_KEY_NAMES else chord
+        if chord in _ZH_KEY_NAMES:
+            chord = _ZH_KEY_NAMES[chord]
+        chord = _ZH_KEY_RE.sub(lambda mm: _ZH_KEY_NAMES[mm.group(0)], chord)
+        if _HAN.search(chord):
+            return None
+        words = chord.replace("+", " ").split()
+        if not words or len(words) > 5:
+            return None
+        keys = parse_combo("+".join(words))
+        if keys is None:
+            return None
+        return Intent("press", keys=tuple(keys))
+
+    # Open an app, folder or link. Shortcuts were handled above. wf_cmd is a
+    # prefix of wf (Traditional->Simplified is one character per character), so
+    # slices at the same positions in wo keep the user's original characters.
+    m = re.fullmatch(r"(?:打开|开启|启动|运行)\s*(.+?)", wf_cmd)
+    if m:
+        body_start = m.start(1)
+        gu = wo[body_start:len(wf_cmd)].strip()
+        # Drop a trailing category word: “打开设置应用”, “打开访达 app”,
+        # “打开“下载”文件夹”. Known folder names such as “应用程序” are kept
+        # whole (they are also folder aliases below).
+        q = _zh_unquote(gu)
+        if q is not None:
+            gu = q.strip()
+        elif _fold_cn(gu) not in _ZH_FOLDER_ALIASES and _fold_cn(gu) not in _ZH_APP_ALIASES:
+            cat = re.search(
+                r"(?:\s*(?:应用程序|应用程式|应用|文件夹|资料夹|目录|app|application|folder))$", gu, re.I
+            )
+            if cat:
+                gu = gu[: cat.start()].strip()
+                q = _zh_unquote(gu)
+                if q is not None:
+                    gu = q.strip()
+        target_u = gu
+        target_f = _fold_cn(target_u)
+        # Spoken folder/app names -> canonical names the macOS client resolves.
+        for aliases in (_ZH_FOLDER_ALIASES, _ZH_APP_ALIASES):
+            if target_f in aliases:
+                target_u = aliases[target_f]
+                target_f = target_u
+                break
+        # A bare web address becomes a link (keep the original characters).
+        link = instant_link(target_u) if target_u else None
+        if link:
+            return Intent("open", text=link)
+        if (
+            not target_u
+            or len(target_u) > MAX_OPEN_CHARS
+            or len(target_u.split()) > 4
+            or not _ZH_OPEN_NAME.match(target_u)
+            or _ZH_TYPE_TASKY.search(target_u)
+            or _ZH_OPEN_TASKY.search(target_f)
+            or target_f in _ZH_OPEN_RESERVED
+            or target_u in _ZH_OPEN_RESERVED
+        ):
+            return None
+        return Intent("open", text=target_u)
+
+    # Scroll. Direction form: (向|往|朝)?(上|下)滚(动)?; imperative: 滚(动)?(上|下)(去|来)?; 滚起来.
+    m = re.match(r"^(?:[向往朝]|往)(上|下)滚(?:动)?(.*)$", c) or re.match(r"^(上|下)滚(?:动)?(.*)$", c)
+    if m is None:
+        m = re.match(r"^滚(?:动)?(上|下)(?:去|来)?(.*)$", c)
+    if m is None and c in ("滚起来", "滚动起来", "往下滚起来", "滚", "滚动"):
+        return Intent("scroll", dy=DEFAULT_NOTCHES * NOTCH_PX)
+    if m is None and c == "翻页":
+        return Intent("scroll", pages=1.0)
+    if m:
+        sign = 1 if m.group(1) == "下" else -1
+        out = _zh_pages_or_notches(m.group(2), sign)
+        return out
+    # Directionless forms: “滚半页”, “滚动2页”, “滚一下”, “滚动3下”.
+    m = re.match(r"^滚(?:动)?(.+)$", c)
+    if m:
+        return _zh_pages_or_notches(m.group(1), 1)
+
+    # Turn pages: 下一页 / 上一页 / 翻一页 / 翻到下一页 / 往下翻一页 / 向下翻页.
+    if c in ("下一页", "下一屏", "下一屏幕", "下一画面", "下一页屏幕"):
+        return Intent("scroll", pages=1.0)
+    if c in ("上一页", "上一屏", "上一屏幕", "上一画面"):
+        return Intent("scroll", pages=-1.0)
+    m = re.fullmatch(r"(?:(?:[向往朝]|往)(上|下))?(?:翻|翻动)(?:到)?(.*)", c)
+    if m:
+        suffix = m.group(2)
+        if m.group(1):
+            sign = 1 if m.group(1) == "下" else -1
+            out = _zh_page_turn(suffix, sign)
+        else:
+            # No direction word: “翻页”(down), “下一页/上一页” carry their own direction.
+            if suffix in ("下一页", "下一屏", "下一屏幕", "下一画面"):
+                out = Intent("scroll", pages=1.0)
+            elif suffix in ("上一页", "上一屏", "上一屏幕", "上一画面"):
+                out = Intent("scroll", pages=-1.0)
+            else:
+                out = _zh_page_turn(suffix, 1)
+        if out is not None:
+            return out
+    # “翻到第N页”/“翻到顶部/底部” are not one of the instant forms: let the model handle them.
+
+    # Repeat: “再滚”, “再来一次”, “继续滚动”, “再多滚一点”, “再翻一页”.
+    if c in _ZH_REPEAT_SAME:
+        out = _last_scroll_intent(last_scroll, now, 1.0)
+        if out is not None:
+            return out
+        return None
+    if c in _ZH_REPEAT_SMALL:
+        out = _last_scroll_intent(last_scroll, now, 0.5)
+        if out is not None:
+            return out
+        return None
+    if c in _ZH_REPEAT_MORE:
+        out = _last_scroll_intent(last_scroll, now, 1.0)
+        if out is not None:
+            return out
+        if "滚" in c:
+            return Intent("scroll", dy=DEFAULT_NOTCHES * NOTCH_PX)
+        return None
+    if c in _ZH_ANOTHER_PAGE:
+        out = _last_scroll_intent(last_scroll, now, 1.0, fallback="page")
+        if out is not None and out.kind == "scroll" and "再" not in c:
+            return Intent("scroll", pages=1.0)
+        if out is not None and out.kind == "scroll":
+            return Intent("scroll", pages=1.0)
+        return out
+    if c in ("再来一下", "再一下", "重复一下", "重来一次"):
+        return _last_scroll_intent(last_scroll, now, 1.0)
+    return None
+
 class InstantError(ValueError):
     """A matched command that cannot run here; the message is for the user."""
 
@@ -206,6 +665,12 @@ def match(
     """
     if not isinstance(text, str) or "\n" in text.strip() or len(text) > MAX_TYPE_CHARS + 16:
         return None
+    if _HAN.search(text):
+        intent = _match_chinese(text, last_scroll=last_scroll, now=now, platform=platform, app=app)
+        if intent is not None:
+            return intent
+        # Not a Chinese instant command: mixed forms like “type 你好” still
+        # fall through to the English verb grammar before going to the model.
     # Do this before stripping sentence punctuation: a final dot or ! may
     # belong to the address. Keep multi-part requests on the planner path.
     request = _POLITE.sub("", text.strip())

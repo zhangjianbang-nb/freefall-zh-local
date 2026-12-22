@@ -239,20 +239,20 @@ public enum DrawWords {
     public static func done(_ d: DrawSpec) -> String {
         let what: String
         switch d.shape {
-        case .box, .highlight: what = "Highlighted"
-        case .circle, .ellipse: what = "Circled"
-        case .line: what = "Drew a line"
-        case .arrow: what = "Drew an arrow"
-        case .stroke, .pen: what = "Drew"
-        case .marker: what = "Marked"
-        case .step: what = "Showed step \(d.step ?? 1)"
-        case .label, .text: what = "Labelled"
-        case .card: what = "Showed a note"
-        case .erase: return "Erased a drawing"
-        case .answer: return "Answered"
+        case .box, .highlight: what = FF("Highlighted")
+        case .circle, .ellipse: what = FF("Circled")
+        case .line: what = FF("Drew a line")
+        case .arrow: what = FF("Drew an arrow")
+        case .stroke, .pen: what = FF("Drew")
+        case .marker: what = FF("Marked")
+        case .step: what = FF("Showed step %lld", Int(d.step ?? 1))
+        case .label, .text: what = FF("Labelled")
+        case .card: what = FF("Showed a note")
+        case .erase: return FF("Erased a drawing")
+        case .answer: return FF("Answered")
         }
         guard let t = d.text, !t.isEmpty, d.shape != .card else { return what }
-        return "\(what) \"\(t.prefix(40))\""
+        return FF("%@ \"%@\"", what, String(t.prefix(40)))
     }
 }
 

@@ -78,6 +78,49 @@ from ws_test_server import APP_OWNER_TOKEN, owner_fields, socket_dir, ws_connect
         ("open the Downloads folder", "open", dict(text="Downloads")),
         ("open System Settings", "open", dict(text="System Settings")),
         ("open ~/Projects", "open", dict(text="~/Projects")),
+        # Chinese grammar (Simplified and Traditional); no model call.
+        ("向下滚动", "scroll", dict(dy=360)),
+        ("向下滚动一下", "scroll", dict(dy=120)),
+        ("向下滚动一点", "scroll", dict(dy=120)),
+        ("向下滚动很多", "scroll", dict(dy=960)),
+        ("向上滚动5下", "scroll", dict(dy=-600)),
+        ("向下滚动半页", "scroll", dict(pages=0.5, dy=0)),
+        ("向下滚动一页半", "scroll", dict(pages=1.5)),
+        ("向下滚动2页", "scroll", dict(pages=2.0)),
+        ("滚半页", "scroll", dict(pages=0.5)),
+        ("滚动3下", "scroll", dict(dy=360)),
+        ("下一页", "scroll", dict(pages=1.0)),
+        ("上一页", "scroll", dict(pages=-1.0)),
+        ("翻一页", "scroll", dict(pages=1.0)),
+        ("往下翻一页", "scroll", dict(pages=1.0)),
+        ("請幫我向下滾動", "scroll", dict(dy=360)),
+        ("再翻一页", "scroll", dict(pages=1.0)),
+        ("下一个标签页", "press", dict(keys=("control", "tab"))),
+        ("上一个标签页", "press", dict(keys=("control", "shift", "tab"))),
+        ("放大页面", "press", dict(keys=("cmd", "="))),
+        ("缩小页面", "press", dict(keys=("cmd", "-"))),
+        ("按回车", "press", dict(keys=("return",))),
+        ("按回车键", "press", dict(keys=("return",))),
+        ("按 command+空格", "press", dict(keys=("cmd", "space"))),
+        ("按 control shift t", "press", dict(keys=("control", "shift", "t"))),
+        ("点击", "click", dict(count=1, button="left")),
+        ("点一下这里", "click", dict(count=1, button="left")),
+        ("請幫我點擊這裡，謝謝", "click", dict(count=1, button="left")),
+        ("双击", "click", dict(count=2)),
+        ("右键点击", "click", dict(button="right")),
+        ("输入北京今天的天气", "type", dict(text="北京今天的天气")),
+        ("输入：“你好，世界！”", "type", dict(text="你好，世界！")),
+        ("請幫我輸入北京天氣", "type", dict(text="北京天氣")),
+        ("開啟訪達", "open", dict(text="Finder")),
+        ("打开访达。", "open", dict(text="Finder")),
+        ("打开 Safari", "open", dict(text="Safari")),
+        ("打开下载文件夹", "open", dict(text="Downloads")),
+        ("打开“下载”文件夹", "open", dict(text="Downloads")),
+        ("打开应用程序", "open", dict(text="Applications")),
+        ("打开设置", "open", dict(text="System Settings")),
+        ("打开系统设置", "open", dict(text="System Settings")),
+        ("打开 example.com", "open", dict(text="https://example.com")),
+        ("请帮我打开下载文件夹，谢谢。", "open", dict(text="Downloads")),
     ],
 )
 def test_grammar_matches(text, kind, extra):
@@ -105,6 +148,23 @@ def test_grammar_matches(text, kind, extra):
         "   ",
         "type",
         "open",
+        # Chinese tasks and lookalikes stay on the planner path.
+        "点击搜索按钮",
+        "在搜索框里输入北京天气",
+        "输入北京天气然后点击搜索",
+        "打开设置并开启深色模式",
+        "向下滚动并点击",
+        "向下滚动一点然后点击",
+        "搜索框里输入北京天气",
+        "帮我写一段 Python 脚本",
+        "查找一下这个页面里的内容",
+        "打开设置页面",
+        "再滚",
+        "继续滚动",
+        "再来一次",
+        "再来一点",
+        "按按钮",
+        "双击打开访达",
     ],
 )
 def test_everything_else_goes_to_the_model(text):
@@ -174,6 +234,38 @@ def test_a_page_is_most_of_the_frame_height_and_another_page_repeats_it():
         "another tab",
     ):
         assert instant.match(text) is None, text
+
+
+def test_chinese_repeat_uses_last_scroll_within_the_window():
+    last = (100.0, 0, 360)
+    same = instant.match("再滚", last_scroll=last, now=110.0)
+    assert same.kind == "repeat" and same.scale == 1.0
+    small = instant.match("再滚一点", last_scroll=last, now=110.0)
+    assert small.kind == "repeat" and small.scale == 0.5
+    assert instant.plan(small, 200, 100) == ["scroll 100 50 0 180"]
+    page = instant.match("再翻一页", last_scroll=(100.0, 0, -680), now=105.0)
+    assert page.kind == "repeat" and instant.plan(page, 1280, 800) == ["scroll 640 400 0 -680"]
+    late = instant.match("再翻一页", last_scroll=(100.0, 0, -680), now=130.0)
+    assert late.kind == "scroll" and late.pages == 1.0
+    assert instant.match("再滚", last_scroll=last, now=115.1) is None
+    assert instant.match("再滚一点", last_scroll=(0, 0, -120), now=3).dy == -120
+
+
+def test_chinese_navigation_shortcuts_only_in_a_browser():
+    for text, keys in (
+        ("查找", ("cmd", "f")),
+        ("返回", ("cmd", "[")),
+        ("前进", ("cmd", "]")),
+        ("刷新页面", ("cmd", "r")),
+        ("新建标签页", ("cmd", "t")),
+    ):
+        got = instant.match(text, platform="macos", app="Safari")
+        assert got is not None and got.kind == "press" and got.keys == keys, text
+        assert instant.match(text, platform="macos", app="Notes") is None, text
+        assert instant.match(text, platform="macos") is None, text
+    # Undo is global, not browser-only.
+    undo = instant.match("撤销", platform="macos", app="Notes")
+    assert undo is not None and undo.kind == "press" and undo.keys == ("cmd", "z")
 
 
 def test_plan_lines_parse_and_pass_through_the_gate():
