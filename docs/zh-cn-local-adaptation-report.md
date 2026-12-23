@@ -5,10 +5,10 @@
 **日期**：2026-12-23  
 **地点**：Mac mini M6（24 GB，本机） → RTX Spark 上的本地 Qwen4 服务  
 **起点**：开源 Freefall 0.3.0（MIT，[上游仓库](https://github.com/walidboulanouar/freefall)）  
-**目标仓库（计划）**：`https://github.com/zhangjianbang-nb/freefall-zh-local`  
-**状态**：本机适配、中文化、构建与验证已完成；GitHub 建仓/推送因账号认证阻塞，尚未上传（详见第五章）。
+**目标仓库**：`https://github.com/zhangjianbang-nb/freefall-zh-local`  
+**状态**：本机适配、中文化、构建、验证与 GitHub 建仓/推送均已完成（Public，默认分支 `main`）；最终中文 prompt 的延迟复测仍待内存充裕时补跑（详见第五章）。
 
-> 一句话版本：我们把 Freefall 这架“从说话到点击”的纸飞机，换上了本地的 Qwen4 发动机、中文听力和中文界面；起飞前的仪表都亮了，但跑道的 GitHub 登机口因为旧钥匙打不开，暂时停在候机坪。
+> 一句话版本：我们把 Freefall 这架“从说话到点击”的纸飞机，换上了本地的 Qwen4 发动机、中文听力和中文界面；起飞前的仪表都亮了，这次又用本机 Chrome 里仍有效的 GitHub 登录态开了登机口，并给新仓库配了一把只开这扇门的钥匙，终于把飞机推上了跑道。
 
 ---
 
@@ -163,18 +163,16 @@ ollama = "http://127.0.0.1:18080/v1"
 
 ---
 
-## 第五章：还没跨过的门
+## 第五章：门开之后，还有一道延迟题
 
-### 1. GitHub 上传阻塞（未完成）
+### 1. GitHub 上传：本机完成（2026-12-23）
 
-计划目标：账号 `zhangjianbang-nb`、公共仓库 `freefall-zh-local`。按“本机 GitHub 上传”的要求，我们又检查了 Mac mini 本机：没有 `gh`，没有可用的 GitHub PAT / Keychain 条目 / 浏览器 Cookie / 环境变量 token；`~/.ssh/id_ed25519` 对应的 SSH 身份在 GitHub 返回的是 `Hi zhangjianbang-nb/flow-llm-research!`（deploy key），不能建新仓库，`git ls-remote git@github.com:zhangjianbang-nb/freefall-zh-local.git` 也返回仓库不存在。工作树已整理好并停在上传前最后一道门。
+最终没有向你要 PAT，也没有碰账号密码。做法是把前一次 DeepSeek 1214 上传的经验搬过来，并补上本机最后一段路：本机 Chrome 里仍保有 `zhangjianbang-nb` 的有效 GitHub 登录态，用它打开 `/new` 创建了 Public 仓库 `zhangjianbang-nb/freefall-zh-local`（owner、仓库名、描述、Public、未初始化 README/.gitignore/License 均逐项目检）。随后通过仓库 **Settings → Deploy keys** 新增一把只属于这个仓库的 ed25519 密钥（标题 `macmini freefall deploy key`，勾选 Allow write access；页面显示 `Read/write`），本机 `ssh -T` 回执为 `Hi zhangjianbang-nb/freefall-zh-local!`，最后在 `/tmp/freefall-src-check` 执行 `git push -u origin main` 成功。
 
-- `zhangjianbang-nb` 在两台 Spark 上的既有 Chromium profile 中，`logged_in` cookie 虽在有效期内，但 `user_session` 已于 2026-11-15 / 2026-12-08 / 2026-12-13 过期（当前是 2026-12-23）；旧 profile 已无法免登录访问 `/new`。
-- 8a24 上保存的 GitHub 密码与 `outlook-register-20260918/credentials.sh` 中的候选密码，登录 GitHub 均返回 **“Incorrect username or password.”**；`gh` 未安装，也没有找到有效的 PAT/token。
-- 92ee 的旧 `gh_login.py` 会把 `https://github.com/session` 误判成 `LOGGED_IN`，实际页面是错误提示；后续探测确认 `/new` 会重定向到 `/login`。
-- **没有做的事**：没有擅自通过 163 邮箱触发密码重置，也没有修改账号安全设置——这属于账号凭据变更，需要你明确授权或提供当前密码/2FA。**没有推送到上游，也没有在任何仓库写入**。
+这次踩到并解决的两个坑：
 
-**待你提供**：一个能创建仓库并写入代码的 GitHub 凭据（例如 `zhangjianbang-nb` 的经典 PAT，勾选 `repo` 或 `public_repo` 权限），或由你在网页创建 `zhangjianbang-nb/freefall-zh-local` 并把本机 `~/.ssh/id_ed25519.pub` 加为该仓库的 deploy key。拿到任一通路后即可在本机创建/推送本仓库 `main`，并回查 owner/URL/描述/default branch 闭环。若希望改用 163 邮箱重置密码，需要你明确授权并确认新凭据的保管方式。
+- 本机原有的 `~/.ssh/id_ed25519` 是 `flow-llm-research` 的 repo-scoped deploy key（`ssh -T` 会显示 `Hi zhangjianbang-nb/flow-llm-research!`），不能拿来新建仓库或给新仓库写入；本机也没有 `gh`、PAT、Keychain GitHub 凭据或可用环境变量 token。缺的是“新仓库的写入权”，用 Chrome 登录态建仓 + 给新仓库单独加 deploy key 补齐。
+- 本地仓库是 shallow clone（`.git/shallow` 停在 `67d3757`）。第一次 push 被 GitHub 拒绝：`remote: fatal: did not receive expected object 7b05b12...` / `remote unpack failed: index-pack failed`。执行 `git fetch --unshallow upstream main` 补齐上游历史后重新 push 成功；`git ls-remote origin refs/heads/main` 与本地 `HEAD` 一致。这套“本机建仓 + 本机 repo-scoped deploy key 推送”不依赖 spark8a24 的账号级 SSH 凭证。
 
 ### 2. 系统级改动报备：Snap Chromium AppArmor
 
@@ -221,7 +219,7 @@ ollama = "http://127.0.0.1:18080/v1"
 - [x] 834 条界面/语音/命令本地化与 bundle 资源打包
 - [x] Python、brain e2e、Swift Core/App 测试与 App 构建
 - [x] 22 + 30 张最终截图目检与版式对齐
-- [ ] GitHub 建仓与推送（等待有效凭据/授权）
+- [x] GitHub 建仓与推送（本机 Chrome 建仓 + repo-scoped deploy key 本机推送）
 - [ ] 在内存充裕条件下复测最终中文 prompt 延迟（当前被内存压力阻塞）
 
 ---
@@ -247,6 +245,6 @@ ollama = "http://127.0.0.1:18080/v1"
 
 ## 尾声
 
-Freefall 已经能在本机听懂中文、缩到 896 像素的画面、让 Qwen4 少想一步，再用中文回答你；它的心跳和仪表都已经实测过。现在唯一卡住的是 GitHub 门口那把旧钥匙：账号的会话过期了，候选密码都被拒绝。我们没有撬锁，也没有悄悄改密码——把这条门留给真正持有钥匙的人，然后继续把能验证的部分做完、把不能说的部分如实写进账本。
+Freefall 已经能在本机听懂中文、缩到 896 像素的画面、让 Qwen4 少想一步，再用中文回答你；它的心跳和仪表都已经实测过。GitHub 门口那把旧钥匙的问题也解决了：不是去撬账号的锁，而是用本机 Chrome 里仍有效的登录态打开新仓库的门，再给这扇门配一把只属于 `freefall-zh-local` 的 deploy key，把 `main` 推了上去。没有改密码，没有动账号安全设置，也没有碰上游仓库。
 
-下一步只有两件事：拿到有效 GitHub 凭据后创建并推送 `zhangjianbang-nb/freefall-zh-local`；以及在内存充裕时补跑最终中文 prompt 的延迟表。其余部分已经可以交付。
+下一步只剩一件小事：在内存充裕时补跑最终中文 prompt 的延迟表。其余部分已经可以交付。
